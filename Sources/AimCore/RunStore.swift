@@ -19,7 +19,15 @@ public struct RunStore {
 
     public func save(_ settings: Settings) throws { try write(settings, to: settingsURL) }
 
-    public func append(_ run: RunResult) throws { try write(allRuns() + [run], to: runsURL) }
+    /// A runs file that cannot be read is moved to `runs.unreadable.json` first, so history is never overwritten blind.
+    public func append(_ run: RunResult) throws {
+        if let data = try? Data(contentsOf: runsURL), (try? JSONDecoder().decode([RunResult].self, from: data)) == nil {
+            let aside = directory.appendingPathComponent("runs.unreadable.json")
+            try? FileManager.default.removeItem(at: aside)
+            try FileManager.default.moveItem(at: runsURL, to: aside)
+        }
+        try write(allRuns() + [run], to: runsURL)
+    }
 
     /// Newest first.
     public func runs(for drill: DrillKind) -> [RunResult] {

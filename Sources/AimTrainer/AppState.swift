@@ -1,0 +1,102 @@
+import AimCore
+import Foundation
+
+/// What the window shows, the saved settings, and the connected mouse.
+final class AppState: ObservableObject {
+    enum Screen: Equatable {
+        case home
+        case drill(DrillKind)
+        case results(RunResult)
+    }
+
+    struct HUD: Equatable {
+        var secondsLeft = 0
+        var score = 0
+        var paused = false
+    }
+
+    let store: RunStore
+    @Published var screen = Screen.home
+    @Published var settings: Settings { didSet { if settings != oldValue { try? store.save(settings) } } }
+    @Published var hud = HUD()
+    /// Name of the Razer mouse that answers DPI commands; nil when none does.
+    @Published private(set) var mouseName: String?
+    /// Outcome of the last DPI action, shown under the DPI field.
+    @Published private(set) var dpiMessage: String?
+    private var mouse: RazerMouse?
+
+    init(store: RunStore) {
+        self.store = store
+        settings = store.loadSettings()
+    }
+
+    static func applicationSupportStore() -> RunStore {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return RunStore(directory: base.appendingPathComponent("aim-trainer"))
+    }
+
+    /// Looks for the mouse and copies its DPI into the settings.
+    func readMouse() {
+        mouse = RazerMouse.find()
+        mouseName = mouse?.name
+        guard let mouse else {
+            dpiMessage = "No Razer mouse found. Type the DPI your mouse is set to."
+            return
+        }
+        do {
+            settings.dpi = try mouse.readDPI()
+            dpiMessage = "Read from the mouse."
+        } catch {
+            dpiMessage = "\(error.localizedDescription) Type the DPI instead."
+        }
+    }
+
+    /// Writes `dpi` to the mouse and keeps it only if the mouse confirms. With no mouse, stores the typed number.
+    func setDPI(_ dpi: Int) {
+        guard RazerReport.dpiRange.contains(dpi) else {
+            dpiMessage = "DPI must be between \(RazerReport.dpiRange.lowerBound) and \(RazerReport.dpiRange.upperBound)."
+            return
+        }
+        guard let mouse else {
+            settings.dpi = dpi
+            dpiMessage = "Saved in the app only. No Razer mouse found."
+            return
+        }
+        do {
+            try mouse.setDPI(dpi)
+            settings.dpi = dpi
+            dpiMessage = "The mouse is now at \(dpi) DPI. This also changes pointer speed outside the app."
+        } catch {
+            dpiMessage = "\(error.localizedDescription) The app still uses \(settings.dpi) DPI."
+        }
+    }
+
+    func finish(_ result: RunResult) {
+        try? store.append(result)
+        screen = .results(result)
+    }
+}
+
+extension DrillKind {
+    var title: String {
+        switch self {
+        case .gridFlick: "Grid Flick"
+        case .pinpoint: "Pinpoint"
+        case .reactionFlick: "Reaction Flick"
+        case .smoothTrack: "Smooth Track"
+        case .strafeTrack: "Strafe Track"
+        case .targetSwitch: "Target Switch"
+        }
+    }
+
+    var summary: String {
+        switch self {
+        case .gridFlick: "Three large targets on a grid. Click each one."
+        case .pinpoint: "One small target. Click it, then find the next."
+        case .reactionFlick: "A target appears after a pause. Click it within 2 seconds."
+        case .smoothTrack: "Keep the crosshair on a target that curves around."
+        case .strafeTrack: "Keep the crosshair on a target that changes direction."
+        case .targetSwitch: "Hold fire on a target for half a second, then switch."
+        }
+    }
+}

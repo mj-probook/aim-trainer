@@ -32,7 +32,7 @@ public struct DrillSession {
     public var finished: Bool { remaining <= 0 }
 
     /// Targets sit on a wall this far in front of the player.
-    public static let wallDistance = 10.0
+    public static let wallDistance = 6.0
     public static let wallHalfWidth = 4.0
     public static let wallHalfHeight = 2.25
     static let maxPitch = 89.0
@@ -83,7 +83,7 @@ public struct DrillSession {
     /// Advances the run. `firePressed` is true only on the frame the button went down.
     public mutating func step(dt: Double, firePressed: Bool, fireHeld: Bool) {
         guard !finished else { return }
-        let dt = min(dt, remaining)
+        let dt = max(0, min(dt, remaining))  // time never runs backward or past the end
         remaining -= dt
         switch kind {
         case .gridFlick, .pinpoint:
@@ -144,7 +144,8 @@ public struct DrillSession {
         if abs(targets[0].position.x + strafeDirection * Self.strafeSpeed * dt) > limit {
             strafeDirection = -strafeDirection
         }
-        targets[0].position.x += strafeDirection * Self.strafeSpeed * dt
+        let x = targets[0].position.x + strafeDirection * Self.strafeSpeed * dt
+        targets[0].position.x = min(max(x, -limit), limit)  // a very long frame still ends on the wall
     }
 
     private mutating func scheduleReverse() {
@@ -220,7 +221,7 @@ public struct DrillSession {
         spawn(at: SIMD2(.random(in: -x...x, using: &rng), .random(in: -y...y, using: &rng)), radius: radius)
     }
 
-    /// `targetSwitch`: a random spot that touches no other target. Gives up after 50 tries and overlaps.
+    /// `targetSwitch`: a random spot at least a radius clear of every other target. Gives up after 50 tries and overlaps.
     private mutating func spawnClearOfOthers() {
         let r = Self.trackRadius
         let x = Self.wallHalfWidth - r, y = Self.wallHalfHeight - r
@@ -229,7 +230,7 @@ public struct DrillSession {
             spot = SIMD2(.random(in: -x...x, using: &rng), .random(in: -y...y, using: &rng))
             let clear = targets.allSatisfy {
                 let d = SIMD2($0.position.x, $0.position.y) - spot
-                return (d * d).sum() >= (2 * r) * (2 * r)
+                return (d * d).sum() >= (3 * r) * (3 * r)  // a gap of one radius, so two never read as one
             }
             if clear { break }
         }

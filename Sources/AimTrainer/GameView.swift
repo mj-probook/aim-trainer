@@ -1,0 +1,164 @@
+import AimCore
+import AppKit
+import MetalKit
+import SwiftUI
+
+/// Runs one drill: feeds mouse input to `DrillSession` every frame and draws what it reports.
+final class GameView: MTKView, MTKViewDelegate {
+    private let state: AppState
+    private let renderer: Renderer
+    private let input = MouseInput()
+    private var session: DrillSession
+    private var lastFrame: CFTimeInterval?
+    private var firePressed = false
+    private var fireHeld = false
+    private var cursorCaptured = false
+    private var resignObserver: NSObjectProtocol?
+
+    init?(state: AppState, kind: DrillKind) {
+        guard let device = MTLCreateSystemDefaultDevice(), let renderer = Renderer(device: device) else { return nil }
+        self.state = state
+        self.renderer = renderer
+        session = DrillSession(kind: kind, seconds: state.settings.drillSeconds, seed: .random(in: .min ... .max))
+        super.init(frame: .zero, device: device)
+        colorPixelFormat = Renderer.colorFormat
+        depthStencilPixelFormat = Renderer.depthFormat
+        sampleCount = Renderer.sampleCount
+        clearDepth = 1
+        preferredFramesPerSecond = 120
+        delegate = self
+        resignObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didResignActiveNotification, object: nil, queue: .main
+        ) { [weak self] _ in self?.setPaused(true) }
+        updateHUD(paused: false)
+    }
+
+    @available(*, unavailable)
+    required init(coder: NSCoder) { fatalError("GameView is created in code") }
+
+    deinit {
+        if let resignObserver { NotificationCenter.default.removeObserver(resignObserver) }
+        releaseCursor()
+    }
+
+    override var acceptsFirstResponder: Bool { true }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if let window {
+            window.makeFirstResponder(self)
+            window.acceptsMouseMovedEvents = true
+            // Never take the cursor from another app: start paused when this one is not in front.
+            if NSApp.isActive { captureCursor() } else { setPaused(true) }
+        } else {
+            releaseCursor()
+        }
+    }
+
+    // MARK: frame
+
+    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
+
+    func draw(in view: MTKView) {
+        let now = CACurrentMediaTime()
+        let dt = min(now - (lastFrame ?? now), 0.1)  // a long stall must not skip the run ahead
+        lastFrame = now
+
+        if !state.hud.paused && !session.finished {
+            let counts = input.take()
+            let degreesPerCount = Sensitivity.degreesPerCount(dpi: state.settings.dpi, cmPer360: state.settings.cmPer360)
+            session.turn(dx: counts.dx, dy: counts.dy, degreesPerCount: degreesPerCount)
+            session.step(dt: dt, firePressed: firePressed, fireHeld: fireHeld)
+            firePressed = false
+            updateHUD(paused: false)
+            if session.finished {
+                releaseCursor()
+                let result = session.result(at: Date())
+                DispatchQueue.main.async { [state] in state.finish(result) }
+            }
+        }
+
+        guard let pass = currentRenderPassDescriptor, let drawable = currentDrawable,
+              let commands = renderer.makeCommandBuffer()
+        else { return }
+        let frame = Renderer.Frame(
+            yaw: session.yaw, pitch: session.pitch, targets: session.targets, settings: state.settings,
+            size: [Double(drawableSize.width), Double(drawableSize.height)],
+            scale: Double(window?.backingScaleFactor ?? 1))
+        renderer.encode(frame, into: pass, using: commands)
+        commands.present(drawable)
+        commands.commit()
+    }
+
+    private func updateHUD(paused: Bool) {
+        let hud = AppState.HUD(
+            secondsLeft: Int(session.remaining.rounded(.up)), score: session.result(at: Date()).score, paused: paused)
+        if hud != state.hud { state.hud = hud }  // publish only when a shown number changes
+    }
+
+    // MARK: input
+
+    override func mouseDown(with event: NSEvent) {
+        if state.hud.paused {
+            setPaused(false)
+        } else {
+            firePressed = true
+            fireHeld = true
+        }
+    }
+
+    override func mouseUp(with event: NSEvent) { fireHeld = false }
+    override func mouseMoved(with event: NSEvent) { addEventDelta(event) }
+    override func mouseDragged(with event: NSEvent) { addEventDelta(event) }
+
+    /// Only without a raw mouse (a trackpad). These deltas include pointer acceleration.
+    private func addEventDelta(_ event: NSEvent) {
+        if !input.hasRawMouse { input.add(dx: event.deltaX, dy: event.deltaY) }
+    }
+
+    override func keyDown(with event: NSEvent) {
+        switch event.keyCode {
+        case 53: setPaused(!state.hud.paused)  // Esc
+        case 12 where state.hud.paused:        // Q
+            releaseCursor()
+            state.screen = .home
+        default: super.keyDown(with: event)
+        }
+    }
+
+    private func setPaused(_ paused: Bool) {
+        guard paused != state.hud.paused, !session.finished else { return }
+        fireHeld = false
+        firePressed = false
+        _ = input.take()  // drop movement made while the cursor was free
+        if paused { releaseCursor() } else { captureCursor() }
+        updateHUD(paused: paused)
+    }
+
+    // MARK: cursor
+
+    private func captureCursor() {
+        guard !cursorCaptured else { return }
+        cursorCaptured = true
+        CGAssociateMouseAndMouseCursorPosition(0)
+        NSCursor.hide()
+    }
+
+    private func releaseCursor() {
+        guard cursorCaptured else { return }
+        cursorCaptured = false
+        CGAssociateMouseAndMouseCursorPosition(1)
+        NSCursor.unhide()
+    }
+}
+
+struct DrillView: NSViewRepresentable {
+    let state: AppState
+    let kind: DrillKind
+
+    func makeNSView(context: Context) -> NSView {
+        GameView(state: state, kind: kind) ?? NSTextField(labelWithString: "This Mac has no Metal device.")
+    }
+
+    func updateNSView(_ view: NSView, context: Context) {}
+}

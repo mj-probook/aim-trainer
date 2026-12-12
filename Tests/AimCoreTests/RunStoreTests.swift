@@ -48,3 +48,13 @@ private func run(_ drill: DrillKind, score: Int, seconds: Int = 60, at t: TimeIn
     try store.append(run(.gridFlick, score: 900, seconds: 120, at: 3))
     #expect(store.best(for: .gridFlick, seconds: 60) == 300)
 }
+
+@Test func anUnreadableRunsFileIsKeptAsideNotOverwritten() throws {
+    let store = tempStore()
+    try store.append(run(.gridFlick, score: 100, at: 1))
+    let damaged = Data("[{\"drill\":".utf8)
+    try damaged.write(to: store.directory.appendingPathComponent("runs.json"))
+    try store.append(run(.gridFlick, score: 200, at: 2))
+    #expect(store.runs(for: .gridFlick).map(\.score) == [200])
+    #expect(try Data(contentsOf: store.directory.appendingPathComponent("runs.unreadable.json")) == damaged)
+}
