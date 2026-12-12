@@ -4,8 +4,8 @@ import Metal
 import SwiftUI
 
 /// `--snapshot`: draws one screen to a PNG without showing a window, so a build can be checked
-/// with nobody at the mouse. Reads saved settings and runs. `home` also reads the mouse's DPI,
-/// as launching the app does, and saves it to settings.json when it differs.
+/// with nobody at the mouse. Reads saved settings and runs; writes nothing but the PNG and never
+/// talks to the mouse, so `home` shows the no-mouse state.
 enum Snapshot {
     static let size = CGSize(width: 1280, height: 760)
 
@@ -18,7 +18,7 @@ enum Snapshot {
             let sample = RunResult(drill: .gridFlick, finishedAt: Date(), seconds: state.settings.drillSeconds,
                                    score: 6240, shots: 96, hits: 78, avgKillMs: 612, onTargetFraction: nil)
             switch what {
-            case "home": state.readMouse()
+            case "home": break
             case "results": state.screen = .results(sample)
             case "hud": break
             default: return false

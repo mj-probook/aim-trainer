@@ -45,7 +45,7 @@ final class RazerMouse {
     }
 
     func readDPI() throws -> Int {
-        try parseDPI(exchange(RazerReport.readDPI()))
+        try RazerReport.parseDPI(exchange(RazerReport.readDPI())).x
     }
 
     /// Writes, then reads back. Throws unless the mouse then reports the value asked for.
@@ -54,8 +54,6 @@ final class RazerMouse {
         let now = try readDPI()
         if now != dpi { throw MouseError.notConfirmed(asked: dpi, mouseSays: now) }
     }
-
-    private func parseDPI(_ reply: [UInt8]) throws -> Int { try RazerReport.parseDPI(reply).x }
 
     private func exchange(_ request: [UInt8]) throws -> [UInt8] {
         var result = IOHIDDeviceOpen(device, IOOptionBits(kIOHIDOptionsTypeNone))

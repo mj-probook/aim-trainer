@@ -19,23 +19,28 @@ public struct RunStore {
 
     public func save(_ settings: Settings) throws { try write(settings, to: settingsURL) }
 
-    /// A runs file that cannot be read is moved to `runs.unreadable.json` first, so history is never overwritten blind.
+    /// A runs file that cannot be read is first moved to `runs.unreadable.json` (then `runs.unreadable-2.json`,
+    /// and so on), so history is never overwritten blind.
     public func append(_ run: RunResult) throws {
         if let data = try? Data(contentsOf: runsURL), (try? JSONDecoder().decode([RunResult].self, from: data)) == nil {
-            let aside = directory.appendingPathComponent("runs.unreadable.json")
-            try? FileManager.default.removeItem(at: aside)
+            var aside = directory.appendingPathComponent("runs.unreadable.json")
+            var n = 2
+            while FileManager.default.fileExists(atPath: aside.path) {
+                aside = directory.appendingPathComponent("runs.unreadable-\(n).json")
+                n += 1
+            }
             try FileManager.default.moveItem(at: runsURL, to: aside)
         }
         try write(allRuns() + [run], to: runsURL)
     }
 
-    /// Newest first.
-    public func runs(for drill: DrillKind) -> [RunResult] {
-        allRuns().filter { $0.drill == drill }.sorted { $0.finishedAt > $1.finishedAt }
+    /// Runs of one drill at one run length, newest first.
+    public func runs(for drill: DrillKind, seconds: Int) -> [RunResult] {
+        allRuns().filter { $0.drill == drill && $0.seconds == seconds }.sorted { $0.finishedAt > $1.finishedAt }
     }
 
     public func best(for drill: DrillKind, seconds: Int) -> Int? {
-        allRuns().filter { $0.drill == drill && $0.seconds == seconds }.map(\.score).max()
+        runs(for: drill, seconds: seconds).map(\.score).max()
     }
 
     private func allRuns() -> [RunResult] {

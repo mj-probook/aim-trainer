@@ -17,7 +17,9 @@ final class AppState: ObservableObject {
 
     let store: RunStore
     @Published var screen = Screen.home
-    @Published var settings: Settings { didSet { if settings != oldValue { try? store.save(settings) } } }
+    @Published var settings: Settings { didSet { if settings != oldValue { saving { try store.save(settings) } } } }
+    /// Set when settings or a run could not be written to disk. Shown on the home and results screens.
+    @Published private(set) var storageError: String?
     @Published var hud = HUD()
     /// Name of the Razer mouse that answers DPI commands; nil when none does.
     @Published private(set) var mouseName: String?
@@ -79,7 +81,7 @@ final class AppState: ObservableObject {
         do {
             try mouse.setDPI(dpi)
             settings.dpi = dpi
-            dpiMessage = "The mouse is now at \(dpi) DPI. This also changes pointer speed outside the app."
+            dpiMessage = "The mouse is now at \(dpi) DPI."
         } catch {
             // The write may have reached the mouse. Ask it, so the app never aims with a DPI the mouse is not at.
             if let actual = try? mouse.readDPI(), RazerReport.dpiRange.contains(actual) { settings.dpi = actual }
@@ -94,8 +96,17 @@ final class AppState: ObservableObject {
         screen = next
     }
 
+    private func saving(_ write: () throws -> Void) {
+        do {
+            try write()
+            storageError = nil
+        } catch {
+            storageError = "Could not save to \(store.directory.path): \(error.localizedDescription)"
+        }
+    }
+
     func finish(_ result: RunResult) {
-        try? store.append(result)
+        saving { try store.append(result) }
         leaveDrill(for: .results(result))
     }
 }

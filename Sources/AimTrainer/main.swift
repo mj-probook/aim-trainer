@@ -22,7 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.center()
         window.makeKeyAndOrderFront(nil)
         self.window = window
-        NSApp.activate(ignoringOtherApps: true)
+        NSApp.activate()
         state.readMouse()
         // `--drill gridFlick` starts straight in that drill.
         if let flag = arguments.firstIndex(of: "--drill"), arguments.count > flag + 1,

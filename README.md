@@ -51,7 +51,7 @@ Run length is 30, 60 or 120 seconds (default 60). Best scores and the results sc
 
 ## Files
 
-Settings and run history are JSON in `~/Library/Application Support/aim-trainer/` (`settings.json`, `runs.json`). If `runs.json` cannot be read, the next finished run moves it to `runs.unreadable.json` and starts a new history. Numbers in `settings.json` outside their ranges are pulled back into range on load.
+Settings and run history are JSON in `~/Library/Application Support/aim-trainer/` (`settings.json`, `runs.json`). If `runs.json` cannot be read, the next finished run moves it to `runs.unreadable.json` and starts a new history. If a save fails, the home and results screens say so. Numbers in `settings.json` outside their ranges are pulled back into range on load.
 
 ## Develop
 
@@ -61,4 +61,4 @@ swift run AimTrainer --snapshot home out.png      # draw a screen to a PNG witho
 swift run AimTrainer --drill gridFlick            # start straight in a drill
 ```
 
-`--snapshot` takes `home`, `results`, `hud`, or a drill name (`gridFlick`, `pinpoint`, `reactionFlick`, `smoothTrack`, `strafeTrack`, `targetSwitch`). `--snapshot home` reads the DPI from a connected Razer mouse and saves it. `--drill` captures the cursor; quit with Cmd+Q. CI (`.github/workflows/ci.yml`) runs `swift build` and `swift test`.
+`--snapshot` takes `home`, `results`, `hud`, or a drill name (`gridFlick`, `pinpoint`, `reactionFlick`, `smoothTrack`, `strafeTrack`, `targetSwitch`). A snapshot never talks to the mouse, so `home` shows the no-mouse state. `--drill` captures the cursor; quit with Cmd+Q. CI (`.github/workflows/ci.yml`) runs `swift build` and `swift test`.

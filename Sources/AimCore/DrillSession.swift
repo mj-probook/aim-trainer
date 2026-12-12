@@ -105,22 +105,25 @@ public struct DrillSession {
     }
 
     public func result(at date: Date) -> RunResult {
-        let tracking = kind == .smoothTrack || kind == .strafeTrack
         let fraction = seconds > 0 ? stats.onTargetSeconds / Double(seconds) : 0
+        var hits = stats.hits
+        var onTarget: Double?
         let score: Double
         switch kind {
         case .gridFlick, .pinpoint, .reactionFlick:
             score = stats.shots == 0 ? 0 : Double(stats.hits * 100) * Double(stats.hits) / Double(stats.shots)
         case .smoothTrack, .strafeTrack:
             score = 10_000 * fraction
+            onTarget = fraction
         case .targetSwitch:
             score = Double(stats.kills * 100)
+            hits = stats.kills
         }
         return RunResult(
             drill: kind, finishedAt: date, seconds: seconds, score: Int(score.rounded()),
-            shots: stats.shots, hits: kind == .targetSwitch ? stats.kills : stats.hits,
+            shots: stats.shots, hits: hits,
             avgKillMs: stats.kills == 0 ? nil : Int((stats.killMsTotal / Double(stats.kills)).rounded()),
-            onTargetFraction: tracking ? fraction : nil)
+            onTargetFraction: onTarget)
     }
 
     private mutating func countTimeOnTarget(_ dt: Double) {
@@ -190,7 +193,8 @@ public struct DrillSession {
         switch kind {
         case .gridFlick: spawnOnFreeGridCell(except: cleared.position)
         case .pinpoint: spawnAtRandomSpot(radius: Self.pinpointRadius)
-        default: break  // reactionFlick schedules its next target in step; the rest never call fire
+        case .reactionFlick: break  // schedules its next target in step
+        case .smoothTrack, .strafeTrack, .targetSwitch: break  // never call fire
         }
     }
 

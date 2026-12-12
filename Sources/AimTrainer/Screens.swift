@@ -63,6 +63,7 @@ struct HomeView: View {
                 Text("Aim Trainer").font(.system(size: 34, weight: .bold))
                 Text("\(state.settings.drillSeconds) second runs. Esc pauses a drill.")
                     .foregroundStyle(Look.dim).padding(.bottom, 10)
+                StorageErrorLine()
                 ForEach(DrillKind.allCases, id: \.self) { DrillRow(kind: $0, best: bests[$0]) }
             }
             .task(id: state.settings.drillSeconds) {
@@ -105,6 +106,17 @@ private struct DrillRow: View {
     }
 }
 
+/// One line that appears only when the last save to disk failed.
+private struct StorageErrorLine: View {
+    @EnvironmentObject var state: AppState
+
+    var body: some View {
+        if let error = state.storageError {
+            Text(error).font(.callout).foregroundStyle(Look.warning).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
 // MARK: settings
 
 private struct SettingsPanel: View {
@@ -121,6 +133,10 @@ private struct SettingsPanel: View {
                     TextField("DPI", text: $dpiText).frame(width: 80).multilineTextAlignment(.trailing)
                         .onSubmit(applyDPI)
                     Button(state.mouseName == nil ? "Save" : "Set on mouse", action: applyDPI)
+                }
+                if state.mouseName != nil {
+                    Text("Setting DPI on the mouse also changes pointer speed outside the app.")
+                        .font(.caption).foregroundStyle(Look.dim).fixedSize(horizontal: false, vertical: true)
                 }
                 if let message = state.dpiMessage {
                     Text(message).font(.caption).foregroundStyle(state.dpiFailed ? Look.warning : Look.dim)
@@ -246,7 +262,7 @@ struct ResultsView: View {
     let result: RunResult
 
     var body: some View {
-        let history = Array(state.store.runs(for: result.drill).filter { $0.seconds == result.seconds }.prefix(10))
+        let history = Array(state.store.runs(for: result.drill, seconds: result.seconds).prefix(10))
         let best = state.store.best(for: result.drill, seconds: result.seconds) ?? result.score
         HStack(alignment: .top, spacing: 32) {
             VStack(alignment: .leading, spacing: 14) {
@@ -263,6 +279,7 @@ struct ResultsView: View {
                     }
                 }
                 .padding(.vertical, 8)
+                StorageErrorLine()
                 HStack(spacing: 12) {
                     Button("Play again") { state.screen = .drill(result.drill) }
                         .buttonStyle(PrimaryButton()).keyboardShortcut(.defaultAction)
@@ -290,17 +307,19 @@ struct ResultsView: View {
     /// Only the numbers this drill produces.
     private var stats: [(String, String)] {
         var rows: [(String, String)] = []
-        if result.shots > 0 {
-            rows.append(("Accuracy", (Double(result.hits) / Double(result.shots)).formatted(.percent.precision(.fractionLength(1)))))
+        let percent = FloatingPointFormatStyle<Double>.Percent.percent.precision(.fractionLength(1))
+        switch result.drill {
+        case .gridFlick, .pinpoint, .reactionFlick:
+            let accuracy = result.shots == 0 ? 0 : Double(result.hits) / Double(result.shots)
+            rows.append(("Accuracy", accuracy.formatted(percent)))
             rows.append(("Hits", "\(result.hits)"))
             rows.append(("Misses", "\(result.shots - result.hits)"))
-        } else if result.drill == .targetSwitch {
+        case .smoothTrack, .strafeTrack:
+            rows.append(("Time on target", (result.onTargetFraction ?? 0).formatted(percent)))
+        case .targetSwitch:
             rows.append(("Targets cleared", "\(result.hits)"))
         }
         if let ms = result.avgKillMs { rows.append(("Average time to clear", "\(ms) ms")) }
-        if let fraction = result.onTargetFraction {
-            rows.append(("Time on target", fraction.formatted(.percent.precision(.fractionLength(1)))))
-        }
         return rows
     }
 }

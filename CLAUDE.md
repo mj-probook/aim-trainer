@@ -16,7 +16,7 @@ A native Mac aim trainer. Swift package, no Xcode project. `swift build`, `swift
   - `MouseInput` sums `GCMouse` counts between frames.
   - `RazerMouse` sends `RazerReport` bytes as HID feature reports through IOKit.
   - `Screens.swift` is the SwiftUI home, settings, HUD and results.
-  - `AppState` holds the current screen, the settings (saved on every change) and the connected mouse. `readMouse()` and `setDPI(_:)` are the one DPI path, used by the settings panel, `--dpi` and `--snapshot home`.
+  - `AppState` holds the current screen, the settings (saved on every change) and the connected mouse. `readMouse()` and `setDPI(_:)` are the one DPI path, used by the settings panel and `--dpi`.
   - `main.swift` parses `--snapshot`, `--dpi` and `--drill`, then opens the window.
   - `Snapshot` implements `--snapshot`.
   - `Renderer` sizes the room from `DrillSession.wallDistance`, `wallHalfWidth` and `wallHalfHeight`.
@@ -24,15 +24,16 @@ A native Mac aim trainer. Swift package, no Xcode project. `swift build`, `swift
 ## Rules
 
 - A game rule goes in `AimCore` with a test first. The app has no rules.
-- A new drill is a new `DrillKind` case; the compiler then lists every switch to fill in.
-- The app writes DPI only when the person presses Set on mouse or Return in the DPI field, or passes `--dpi <value>`. `settings.dpi` only ever takes a value the mouse reported back, or a typed value when no mouse is found. Launching the app, bringing it to the front, `--dpi` and `--snapshot home` read the mouse and copy its DPI into the saved settings.
+- A new drill is a new `DrillKind` case; the compiler then lists every switch to fill in. Never write `default:` or an `==` test on a `DrillKind`.
+- `Settings`, `Crosshair` and `RunResult` are saved as JSON. A field added later must be Optional, or files saved by older versions stop loading (`filesSavedByTheFirstVersionStillLoad` guards this). An unreadable `runs.json` is moved to `runs.unreadable.json`, never overwritten.
+- The app writes DPI only when the person presses Set on mouse or Return in the DPI field, or passes `--dpi <value>`. `settings.dpi` only ever takes a value the mouse reported back, or a typed value when no mouse is found. Launching the app, bringing it to the front and `--dpi` read the mouse and copy its DPI into the saved settings.
 - Sensitivity is stored only as `cmPer360`. Game sensitivity numbers are computed for display.
 - Every path out of a drill must call `releaseCursor()` in `GameView`, including quitting the app.
 - A click is judged in `mouseDown`, after applying the movement received so far, not at the next frame.
 
 ## Checking the app without a person
 
-`swift run AimTrainer --snapshot <home|results|hud|drill name> out.png` draws one screen off screen. Open the PNG and look at it. Every snapshot reads the real saved settings and runs; `home` also reads the connected mouse and can rewrite `settings.json`. A drill snapshot is seed 1, 1.6 s into a 60 s run. `--drill <name>` opens the real window in a drill; it captures the cursor, so stop it by its process id.
+`swift run AimTrainer --snapshot <home|results|hud|drill name> out.png` draws one screen off screen. Open the PNG and look at it. Every snapshot reads the real saved settings and runs, writes nothing but the PNG, and never talks to the mouse, so `home` shows the no-mouse state. A drill snapshot is seed 1, 1.6 s into a 60 s run. `--drill <name>` opens the real window in a drill; it captures the cursor, so stop it by its process id.
 
 `Tests/AimCoreTests/FuzzTests.swift` throws random input at `RazerReport.parseDPI` and `DrillSession`.
 

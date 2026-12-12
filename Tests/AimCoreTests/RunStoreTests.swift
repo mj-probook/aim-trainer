@@ -37,7 +37,7 @@ private func run(_ drill: DrillKind, score: Int, seconds: Int = 60, at t: TimeIn
     try store.append(run(.gridFlick, score: 100, at: 1))
     try store.append(run(.pinpoint, score: 999, at: 2))
     try store.append(run(.gridFlick, score: 300, at: 3))
-    #expect(store.runs(for: .gridFlick).map(\.score) == [300, 100])
+    #expect(store.runs(for: .gridFlick, seconds: 60).map(\.score) == [300, 100])
 }
 
 @Test func bestIsPerDrillAndPerRunLength() throws {
@@ -55,8 +55,10 @@ private func run(_ drill: DrillKind, score: Int, seconds: Int = 60, at t: TimeIn
     let damaged = Data("[{\"drill\":".utf8)
     try damaged.write(to: store.directory.appendingPathComponent("runs.json"))
     try store.append(run(.gridFlick, score: 200, at: 2))
-    #expect(store.runs(for: .gridFlick).map(\.score) == [200])
-    #expect(try Data(contentsOf: store.directory.appendingPathComponent("runs.unreadable.json")) == damaged)
+    #expect(store.runs(for: .gridFlick, seconds: 60).map(\.score) == [200])
+    let aside = try FileManager.default.contentsOfDirectory(at: store.directory, includingPropertiesForKeys: nil)
+        .filter { $0.lastPathComponent.hasPrefix("runs.unreadable") }
+    #expect(try aside.map { try Data(contentsOf: $0) } == [damaged])
 }
 
 @Test func settingsOutsideTheirRangesLoadAsUsableValues() throws {
@@ -76,4 +78,36 @@ private func run(_ drill: DrillKind, score: Int, seconds: Int = 60, at t: TimeIn
     s.dpi = 50_000; s.cmPer360 = 500; s.fieldOfView = 130; s.drillSeconds = 120; s.crosshair.size = 2
     try store.save(s)
     #expect(store.loadSettings() == s)
+}
+
+// Files written by version 0.1. If these stop decoding, a change to the saved types broke people's files.
+@Test func filesSavedByTheFirstVersionStillLoad() throws {
+    let store = tempStore()
+    try FileManager.default.createDirectory(at: store.directory, withIntermediateDirectories: true)
+    let settings = ##"{"dpi":3200,"drillSeconds":30,"cmPer360":28.5,"fieldOfView":103,"crosshair":{"colorHex":"#00FF88","size":6,"shape":"cross"}}"##
+    let runs = ##"[{"drill":"gridFlick","finishedAt":786000000,"seconds":30,"score":6240,"shots":96,"hits":78,"avgKillMs":612},{"drill":"smoothTrack","finishedAt":786000100,"seconds":30,"score":7000,"shots":0,"hits":0,"onTargetFraction":0.7}]"##
+    try Data(settings.utf8).write(to: store.directory.appendingPathComponent("settings.json"))
+    try Data(runs.utf8).write(to: store.directory.appendingPathComponent("runs.json"))
+    #expect(store.loadSettings().dpi == 3200 && store.loadSettings().cmPer360 == 28.5)
+    #expect(store.runs(for: .gridFlick, seconds: 30).map(\.score) == [6240])
+    #expect(store.runs(for: .smoothTrack, seconds: 30).first?.onTargetFraction == 0.7)
+}
+
+@Test func runsAreListedPerRunLength() throws {
+    let store = tempStore()
+    try store.append(run(.gridFlick, score: 100, seconds: 60, at: 1))
+    try store.append(run(.gridFlick, score: 900, seconds: 120, at: 2))
+    #expect(store.runs(for: .gridFlick, seconds: 60).map(\.score) == [100])
+}
+
+@Test func aSecondUnreadableRunsFileDoesNotReplaceTheFirstOneSetAside() throws {
+    let store = tempStore()
+    let runsURL = store.directory.appendingPathComponent("runs.json")
+    try store.append(run(.gridFlick, score: 1, at: 1))
+    try Data("first".utf8).write(to: runsURL)
+    try store.append(run(.gridFlick, score: 2, at: 2))
+    try Data("second".utf8).write(to: runsURL)
+    try store.append(run(.gridFlick, score: 3, at: 3))
+    let aside = try FileManager.default.contentsOfDirectory(atPath: store.directory.path).filter { $0.hasPrefix("runs.unreadable") }
+    #expect(aside.count == 2)
 }
