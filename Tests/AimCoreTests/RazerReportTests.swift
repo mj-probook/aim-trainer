@@ -60,3 +60,11 @@ private func capturedReply() -> [UInt8] {
 @Test func otherFailuresNameTheStatus() {
     #expect(RazerReport.ReplyError.notSuccess(status: 0x03).localizedDescription == "The mouse rejected the command (status 3).")
 }
+
+@Test func aBusyReplyIsRecognizedSoTheCallerCanReadAgain() {
+    var r = capturedReply()
+    #expect(!RazerReport.isBusy(r))
+    r[0] = 0x01
+    #expect(RazerReport.isBusy(r))
+    #expect(!RazerReport.isBusy([]))
+}

@@ -37,7 +37,7 @@ struct RootView: View {
             case .home: HomeView()
             case .drill(let kind):
                 ZStack {
-                    DrillView(state: state, kind: kind)
+                    DrillView(state: state, kind: kind).id(kind)
                     HUDView(hud: state.hud)
                 }
             case .results(let result): ResultsView(result: result)

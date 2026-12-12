@@ -20,8 +20,10 @@ public struct RunStore {
     public func save(_ settings: Settings) throws { try write(settings, to: settingsURL) }
 
     /// A runs file that cannot be read is first moved to `runs.unreadable.json` (then `runs.unreadable-2.json`,
-    /// and so on), so history is never overwritten blind.
-    public func append(_ run: RunResult) throws {
+    /// and so on), so history is never overwritten blind. Returns where it was moved, or nil.
+    @discardableResult
+    public func append(_ run: RunResult) throws -> URL? {
+        var movedTo: URL?
         if let data = try? Data(contentsOf: runsURL), (try? JSONDecoder().decode([RunResult].self, from: data)) == nil {
             var aside = directory.appendingPathComponent("runs.unreadable.json")
             var n = 2
@@ -30,8 +32,10 @@ public struct RunStore {
                 n += 1
             }
             try FileManager.default.moveItem(at: runsURL, to: aside)
+            movedTo = aside
         }
         try write(allRuns() + [run], to: runsURL)
+        return movedTo
     }
 
     /// Runs of one drill at one run length, newest first.

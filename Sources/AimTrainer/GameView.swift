@@ -4,10 +4,10 @@ import MetalKit
 import SwiftUI
 
 /// Runs one drill: feeds mouse input to `DrillSession` every frame and draws what it reports.
-final class GameView: MTKView, MTKViewDelegate {
+final class GameView: MTKView {
     private let state: AppState
     private let renderer: Renderer
-    private let input = MouseInput()
+    private let input: MouseInput
     private var session: DrillSession
     private var lastFrame: CFTimeInterval?
     private var fireHeld = false
@@ -18,6 +18,7 @@ final class GameView: MTKView, MTKViewDelegate {
         guard let device = MTLCreateSystemDefaultDevice(), let renderer = Renderer(device: device) else { return nil }
         self.state = state
         self.renderer = renderer
+        input = state.mouseInput
         session = DrillSession(kind: kind, seconds: state.settings.drillSeconds, seed: .random(in: .min ... .max))
         super.init(frame: .zero, device: device)
         colorPixelFormat = Renderer.colorFormat
@@ -25,15 +26,7 @@ final class GameView: MTKView, MTKViewDelegate {
         sampleCount = Renderer.sampleCount
         clearDepth = 1
         preferredFramesPerSecond = 120
-        delegate = self
-        let center = NotificationCenter.default
-        observers.append(center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) {
-            [weak self] _ in MainActor.assumeIsolated { self?.setPaused(true) }
-        })
-        // Quitting skips deinit, so give the cursor back here.
-        observers.append(center.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) {
-            [weak self] _ in MainActor.assumeIsolated { self?.releaseCursor() }
-        })
+        _ = input.take()  // drop movement from before the drill
         updateHUD(paused: false)
     }
 
@@ -45,24 +38,29 @@ final class GameView: MTKView, MTKViewDelegate {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         if let window {
+            let center = NotificationCenter.default
+            observers.append(center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) {
+                [weak self] _ in MainActor.assumeIsolated { self?.setPaused(true) }
+            })
+            // Quitting never removes the view, so give the cursor back here.
+            observers.append(center.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) {
+                [weak self] _ in MainActor.assumeIsolated { self?.releaseCursor() }
+            })
             window.makeFirstResponder(self)
             window.acceptsMouseMovedEvents = true
             // Never take the cursor from another app: start paused when this one is not in front.
             if NSApp.isActive { captureCursor() } else { setPaused(true) }
         } else {
-            // Leaving the window is the end of this view: SwiftUI builds a new one for the next drill.
             observers.forEach(NotificationCenter.default.removeObserver)
             observers = []
-            input.detach()
             releaseCursor()
         }
     }
 
     // MARK: frame
 
-    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
-
-    func draw(in view: MTKView) {
+    /// MTKView calls this once per frame.
+    override func draw(_ dirtyRect: NSRect) {
         let now = CACurrentMediaTime()
         let dt = min(now - (lastFrame ?? now), 0.1)  // a long stall must not skip the run ahead
         lastFrame = now
@@ -74,7 +72,7 @@ final class GameView: MTKView, MTKViewDelegate {
             if session.finished {
                 releaseCursor()
                 let result = session.result(at: Date())
-                DispatchQueue.main.async { [state] in state.finish(result) }
+                Task { @MainActor [state] in state.finish(result) }
             }
         }
 

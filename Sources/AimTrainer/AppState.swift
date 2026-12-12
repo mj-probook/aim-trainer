@@ -19,7 +19,8 @@ final class AppState: ObservableObject {
     let store: RunStore
     @Published var screen = Screen.home
     @Published var settings: Settings { didSet { if settings != oldValue { saving { try store.save(settings) } } } }
-    /// Set when settings or a run could not be written to disk. Shown on the home and results screens.
+    /// Set when settings or a run could not be written to disk, or the history file had to be set aside.
+    /// Shown on the home and results screens.
     @Published private(set) var storageError: String?
     @Published var hud = HUD()
     /// Name of the Razer mouse that answers DPI commands; nil when none does.
@@ -29,6 +30,9 @@ final class AppState: ObservableObject {
     /// True when `dpiMessage` reports a failure.
     @Published private(set) var dpiFailed = false
     private var mouse: RazerMouse?
+    private var historyNotice: String?
+    /// One for the whole app, so a drill view coming or going never leaves the mouse without a listener.
+    let mouseInput = MouseInput()
 
     init(store: RunStore) {
         self.store = store
@@ -107,7 +111,12 @@ final class AppState: ObservableObject {
     }
 
     func finish(_ result: RunResult) {
-        saving { try store.append(result) }
+        saving {
+            if let aside = try store.append(result) {
+                historyNotice = "The run history could not be read. It was kept as \(aside.lastPathComponent) and a new history started."
+            }
+        }
+        if let historyNotice { storageError = historyNotice }
         leaveDrill(for: .results(result))
     }
 }

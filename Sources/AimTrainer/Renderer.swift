@@ -136,11 +136,16 @@ final class Renderer {
             let model = Self.scale(halfWidth * pixel.x, halfHeight * pixel.y, 1)
             draw(quad, Uniforms(viewProjection: matrix_identity_float4x4, model: model, color: color, mode: [2, 0, 0, 0]))
         }
-        if cross.shape != .dot {
+        let (lines, dot) = switch cross.shape {
+        case .dot: (false, true)
+        case .cross: (true, false)
+        case .both: (true, true)
+        }
+        if lines {
             rect(size, 1)
             rect(1, size)
         }
-        if cross.shape != .cross { rect(2, 2) }
+        if dot { rect(2, 2) }
 
         encoder.endEncoding()
     }

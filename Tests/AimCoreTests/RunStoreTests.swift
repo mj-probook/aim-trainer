@@ -111,3 +111,10 @@ private func run(_ drill: DrillKind, score: Int, seconds: Int = 60, at t: TimeIn
     let aside = try FileManager.default.contentsOfDirectory(atPath: store.directory.path).filter { $0.hasPrefix("runs.unreadable") }
     #expect(aside.count == 2)
 }
+
+@Test func appendSaysWhereItMovedAnUnreadableHistory() throws {
+    let store = tempStore()
+    #expect(try store.append(run(.gridFlick, score: 1, at: 1)) == nil)
+    try Data("damaged".utf8).write(to: store.directory.appendingPathComponent("runs.json"))
+    #expect(try store.append(run(.gridFlick, score: 2, at: 2))?.lastPathComponent == "runs.unreadable.json")
+}

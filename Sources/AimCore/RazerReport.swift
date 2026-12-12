@@ -23,6 +23,11 @@ public enum RazerReport {
         }
     }
 
+    /// The mouse has the command but no answer yet; read the reply again.
+    static let statusBusy: UInt8 = 0x01
+
+    public static func isBusy(_ reply: [UInt8]) -> Bool { reply.first == statusBusy }
+
     /// The dongle got no answer from the mouse.
     static let statusNoAnswer: UInt8 = 0x04
 
