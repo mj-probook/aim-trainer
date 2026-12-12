@@ -118,3 +118,14 @@ private func run(_ drill: DrillKind, score: Int, seconds: Int = 60, at t: TimeIn
     try Data("damaged".utf8).write(to: store.directory.appendingPathComponent("runs.json"))
     #expect(try store.append(run(.gridFlick, score: 2, at: 2))?.lastPathComponent == "runs.unreadable.json")
 }
+
+@Test func aHistoryFileThatCannotBeOpenedIsNeverReplaced() throws {
+    let store = tempStore()
+    try store.append(run(.gridFlick, score: 1, at: 1))
+    let url = store.directory.appendingPathComponent("runs.json")
+    try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: url.path)
+    defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path) }
+    #expect(throws: (any Error).self) { try store.append(run(.gridFlick, score: 2, at: 2)) }
+    try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path)
+    #expect(store.runs(for: .gridFlick, seconds: 60).map(\.score) == [1])
+}

@@ -26,7 +26,7 @@ In a drill, Esc pauses and frees the cursor; switching to another app also pause
 
 ## Mouse DPI
 
-On launch, and each time it comes to the front while the drill list is showing, the app looks for a Razer mouse on USB (cable or dongle) and reads its DPI. "Set on mouse" writes a new DPI to the mouse and reads it back to confirm. The new DPI stays on the mouse, so the pointer speed changes outside the app too. If the mouse does not confirm the value, the app shows the error and uses whatever DPI the mouse then reports; if the mouse does not answer that read either, the app keeps the DPI it had.
+On launch, and each time it comes to the front while the drill list is showing, the app looks for a Razer mouse on USB (cable or dongle) and reads its DPI. "Set on mouse" writes a new DPI to the mouse and reads it back to confirm. The new DPI stays on the mouse, so the pointer speed changes outside the app too. If the mouse does not confirm the value, the app shows the error and uses whatever DPI the mouse then reports; if the mouse does not answer at all, the app uses the DPI you typed. A mouse plugged in after the app last looked is read, not written, on the first press.
 
 A wireless mouse stops answering when it sleeps. Move it, then switch to another app and back (on the drill list) to read it again; until then the app uses the saved DPI.
 
@@ -53,7 +53,7 @@ Run length is 30, 60 or 120 seconds (default 60). Best scores and the results sc
 
 ## Files
 
-Settings and run history are JSON in `~/Library/Application Support/aim-trainer/` (`settings.json`, `runs.json`). If `runs.json` cannot be read, the next finished run moves it to `runs.unreadable.json` (or `runs.unreadable-2.json`, `-3`, and so on if that name is taken) and starts a new history. If a save fails, the home and results screens say so. On load, cm per 360, field of view and crosshair size outside their ranges are pulled back into range; a DPI outside 100 to 50,000 becomes 800 and a run length other than 30, 60 or 120 becomes 60. If `settings.json` cannot be read at all, the app starts from defaults and replaces the file at the next change.
+Settings and run history are JSON in `~/Library/Application Support/aim-trainer/` (`settings.json`, `runs.json`). If `runs.json` holds something the app cannot understand, the next finished run moves it to `runs.unreadable.json` (or `runs.unreadable-2.json`, `-3`, and so on if that name is taken) and starts a new history, and the results screen says so. A `runs.json` that cannot be opened at all is left alone and the run is not saved. If a save fails, the home and results screens say so. On load, cm per 360, field of view and crosshair size outside their ranges are pulled back into range; a DPI outside 100 to 50,000 becomes 800 and a run length other than 30, 60 or 120 becomes 60. If `settings.json` cannot be read at all, the app starts from defaults and replaces the file at the next change.
 
 ## Develop
 

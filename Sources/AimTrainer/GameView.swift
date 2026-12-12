@@ -147,6 +147,7 @@ final class GameView: MTKView {
     private func captureCursor() {
         guard !cursorCaptured else { return }
         cursorCaptured = true
+        NSColorPanel.shared.orderOut(nil)  // the crosshair color panel floats; left open it would take the clicks
         // Park the hidden cursor on the view, or clicks would land wherever it was left (title bar, another app).
         if let window, let primary = NSScreen.screens.first {
             let center = window.convertPoint(toScreen: convert(NSPoint(x: bounds.midX, y: bounds.midY), to: nil))

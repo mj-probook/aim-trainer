@@ -71,8 +71,15 @@ final class AppState: ObservableObject {
     /// Writes `dpi` to the mouse and keeps it only if the mouse confirms. With no mouse, stores the typed number.
     /// Looks for the mouse again first, so one plugged in or unplugged since launch is handled.
     func setDPI(_ dpi: Int) {
+        let knewOfMouse = mouseName != nil
         mouse = RazerMouse.find()
         mouseName = mouse?.name
+        if mouse != nil && !knewOfMouse {
+            // Plugged in since the last look. The button said "Save", so read it; never write unannounced.
+            readMouse()
+            if !dpiFailed { dpiMessage = "Found \(mouseName ?? "a mouse") at \(settings.dpi) DPI. Press Set on mouse to change it." }
+            return
+        }
         dpiFailed = !RazerReport.dpiRange.contains(dpi)
         guard !dpiFailed else {
             dpiMessage = "DPI must be between \(RazerReport.dpiRange.lowerBound) and \(RazerReport.dpiRange.upperBound)."
@@ -89,8 +96,14 @@ final class AppState: ObservableObject {
             dpiMessage = "The mouse is now at \(dpi) DPI."
         } catch {
             // The write may have reached the mouse. Ask it, so the app never aims with a DPI the mouse is not at.
-            if let actual = try? mouse.readDPI(), RazerReport.dpiRange.contains(actual) { settings.dpi = actual }
-            dpiMessage = "\(error.localizedDescription) The app uses \(settings.dpi) DPI."
+            // A mouse that does not answer at all (asleep, or a model without this command) must not block a typed DPI.
+            if let actual = try? mouse.readDPI(), RazerReport.dpiRange.contains(actual) {
+                settings.dpi = actual
+                dpiMessage = "\(error.localizedDescription) The app uses the \(actual) DPI the mouse reports."
+            } else {
+                settings.dpi = dpi
+                dpiMessage = "\(error.localizedDescription) The app uses the typed \(dpi) DPI."
+            }
             dpiFailed = true
         }
     }

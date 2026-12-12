@@ -24,7 +24,9 @@ public struct RunStore {
     @discardableResult
     public func append(_ run: RunResult) throws -> URL? {
         var movedTo: URL?
-        if let data = try? Data(contentsOf: runsURL), (try? JSONDecoder().decode([RunResult].self, from: data)) == nil {
+        // A file that exists but cannot be opened makes this throw, so it is not replaced either.
+        let existing = FileManager.default.fileExists(atPath: runsURL.path) ? try Data(contentsOf: runsURL) : nil
+        if let existing, (try? JSONDecoder().decode([RunResult].self, from: existing)) == nil {
             var aside = directory.appendingPathComponent("runs.unreadable.json")
             var n = 2
             while FileManager.default.fileExists(atPath: aside.path) {
