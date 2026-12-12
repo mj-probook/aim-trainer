@@ -6,6 +6,7 @@ import SwiftUI
 /// `--snapshot`: draws one screen to a PNG without showing a window, so a build can be checked
 /// with nobody at the mouse. Reads saved settings and runs; writes nothing but the PNG and never
 /// talks to the mouse, so `home` shows the no-mouse state.
+@MainActor
 enum Snapshot {
     static let size = CGSize(width: 1280, height: 760)
 

@@ -2,6 +2,7 @@ import AimCore
 import AppKit
 import SwiftUI
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let state = AppState(store: AppState.applicationSupportStore())
     private var window: NSWindow?

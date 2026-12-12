@@ -2,6 +2,7 @@ import AimCore
 import Foundation
 
 /// What the window shows, the saved settings, and the connected mouse.
+@MainActor
 final class AppState: ObservableObject {
     enum Screen: Equatable {
         case home

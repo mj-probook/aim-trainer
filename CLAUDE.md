@@ -1,6 +1,6 @@
 # aim-trainer
 
-A native Mac aim trainer. Swift package, no Xcode project. `swift build`, `swift test`, `scripts/make-app.sh`. Swift 6 tools in Swift 5 language mode (`Package.swift`), so strict concurrency checks are off. CI is `.github/workflows/ci.yml`: build and test on a macOS runner.
+A native Mac aim trainer. Swift package, no Xcode project. `swift build`, `swift test`, `scripts/make-app.sh`. Swift 6 language mode: the app's classes are `@MainActor`. CI is `.github/workflows/ci.yml`: build and test on a macOS runner.
 
 ## Layout
 

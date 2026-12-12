@@ -28,22 +28,17 @@ final class GameView: MTKView, MTKViewDelegate {
         delegate = self
         let center = NotificationCenter.default
         observers.append(center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) {
-            [weak self] _ in self?.setPaused(true)
+            [weak self] _ in MainActor.assumeIsolated { self?.setPaused(true) }
         })
         // Quitting skips deinit, so give the cursor back here.
         observers.append(center.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) {
-            [weak self] _ in self?.releaseCursor()
+            [weak self] _ in MainActor.assumeIsolated { self?.releaseCursor() }
         })
         updateHUD(paused: false)
     }
 
     @available(*, unavailable)
     required init(coder: NSCoder) { fatalError("GameView is created in code") }
-
-    deinit {
-        observers.forEach(NotificationCenter.default.removeObserver)
-        releaseCursor()
-    }
 
     override var acceptsFirstResponder: Bool { true }
 
@@ -55,6 +50,10 @@ final class GameView: MTKView, MTKViewDelegate {
             // Never take the cursor from another app: start paused when this one is not in front.
             if NSApp.isActive { captureCursor() } else { setPaused(true) }
         } else {
+            // Leaving the window is the end of this view: SwiftUI builds a new one for the next drill.
+            observers.forEach(NotificationCenter.default.removeObserver)
+            observers = []
+            input.detach()
             releaseCursor()
         }
     }

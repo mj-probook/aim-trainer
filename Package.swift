@@ -8,6 +8,5 @@ let package = Package(
         .target(name: "AimCore"),
         .executableTarget(name: "AimTrainer", dependencies: ["AimCore"]),
         .testTarget(name: "AimCoreTests", dependencies: ["AimCore"]),
-    ],
-    swiftLanguageModes: [.v5]
+    ]
 )
