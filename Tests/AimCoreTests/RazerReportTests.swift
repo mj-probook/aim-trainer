@@ -45,3 +45,18 @@ private func capturedReply() -> [UInt8] {
     var r = capturedReply(); r[7] = 0x05
     #expect(throws: RazerReport.ReplyError.self) { try RazerReport.parseDPI(r) }
 }
+
+@Test func aMouseThatDoesNotAnswerIsReportedAsAsleep() {
+    // Status 0x04: the dongle got no answer from the mouse. Seen on 2026-12-11 after the mouse sat idle.
+    var r = capturedReply(); r[0] = 0x04
+    do {
+        _ = try RazerReport.parseDPI(r)
+        Issue.record("expected an error")
+    } catch {
+        #expect(error.localizedDescription == "The mouse did not answer. A wireless mouse sleeps when idle: move it and try again.")
+    }
+}
+
+@Test func otherFailuresNameTheStatus() {
+    #expect(RazerReport.ReplyError.notSuccess(status: 0x03).localizedDescription == "The mouse rejected the command (status 3).")
+}

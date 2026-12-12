@@ -56,7 +56,7 @@ final class AppState: ObservableObject {
             settings.dpi = dpi
             dpiMessage = "Read from the mouse."
         } catch {
-            dpiMessage = "\(error.localizedDescription) Type the DPI instead."
+            dpiMessage = "\(error.localizedDescription) Until then the app uses \(settings.dpi) DPI."
             dpiFailed = true
         }
     }

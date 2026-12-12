@@ -1,3 +1,5 @@
+import Foundation
+
 /// The bytes of the Razer USB command that reads or writes a mouse's DPI.
 /// Layout from the openrazer Linux driver (razercommon.h, razerchromacommon.c):
 /// status, transaction id, 3 unused, data size, command class, command id,
@@ -5,11 +7,24 @@
 public enum RazerReport {
     public static let length = 90
 
-    public enum ReplyError: Error, Equatable {
+    public enum ReplyError: LocalizedError, Equatable {
         case wrongLength(Int)
         case notSuccess(status: UInt8)
         case notADpiReply
+
+        public var errorDescription: String? {
+            switch self {
+            case .wrongLength(let length): "The mouse sent \(length) bytes instead of \(RazerReport.length)."
+            case .notSuccess(status: statusNoAnswer):
+                "The mouse did not answer. A wireless mouse sleeps when idle: move it and try again."
+            case .notSuccess(let status): "The mouse rejected the command (status \(status))."
+            case .notADpiReply: "The mouse answered a different command."
+            }
+        }
     }
+
+    /// The dongle got no answer from the mouse.
+    static let statusNoAnswer: UInt8 = 0x04
 
     static let transactionID: UInt8 = 0x1f  // the id the DeathAdder V4 Pro expects
     static let miscClass: UInt8 = 0x04
