@@ -26,7 +26,9 @@ In a drill, Esc pauses and frees the cursor; switching to another app also pause
 
 ## Mouse DPI
 
-On launch, and each time it comes to the front, the app looks for a Razer mouse on USB (cable or dongle) and reads its DPI. "Set on mouse" writes a new DPI to the mouse and reads it back to confirm. The new DPI stays on the mouse, so the pointer speed changes outside the app too. If the mouse does not confirm the value, the app shows the error and uses whatever DPI the mouse then reports.
+On launch, and each time it comes to the front while the drill list is showing, the app looks for a Razer mouse on USB (cable or dongle) and reads its DPI. "Set on mouse" writes a new DPI to the mouse and reads it back to confirm. The new DPI stays on the mouse, so the pointer speed changes outside the app too. If the mouse does not confirm the value, the app shows the error and uses whatever DPI the mouse then reports; if the mouse does not answer that read either, the app keeps the DPI it had.
+
+A wireless mouse stops answering when it sleeps. Move it, then switch to another app and back (on the drill list) to read it again; until then the app uses the saved DPI.
 
 Checked on a Razer DeathAdder V4 Pro over the USB dongle. Other Razer mice that use transaction id `0x1f` in the openrazer driver should work; older models that use `0xff` or `0x3f` will not. With no Razer mouse, type the DPI your mouse is set to and press Save (or Return). DPI must be between 100 and 50,000.
 
@@ -43,7 +45,7 @@ With no Razer mouse found, `--dpi` only prints the DPI saved in the app and chan
 
 Sensitivity is stored as centimeters of mouse travel per 360 degree turn. The settings panel converts to and from the sensitivity numbers of Counter-Strike 2, Apex Legends, Valorant and Overwatch 2. Changing DPI keeps the same cm per 360.
 
-Mouse movement comes from Apple's GameController framework (`GCMouse`), which Apple documents as raw counts; this has not yet been measured on a real mouse in this app. If no mouse shows up in GameController (for example, only the trackpad), the app uses normal pointer movement, which is accelerated. While a mouse is connected, only that mouse turns the view.
+Mouse movement comes from Apple's GameController framework (`GCMouse`), which is meant to report counts before pointer acceleration; this has not yet been measured on a real mouse in this app. If no mouse shows up in GameController (for example, only the trackpad), the app uses normal pointer movement, which is accelerated. While a mouse is connected, only that mouse turns the view.
 
 ## Settings
 
@@ -51,7 +53,7 @@ Run length is 30, 60 or 120 seconds (default 60). Best scores and the results sc
 
 ## Files
 
-Settings and run history are JSON in `~/Library/Application Support/aim-trainer/` (`settings.json`, `runs.json`). If `runs.json` cannot be read, the next finished run moves it to `runs.unreadable.json` and starts a new history. If a save fails, the home and results screens say so. Numbers in `settings.json` outside their ranges are pulled back into range on load.
+Settings and run history are JSON in `~/Library/Application Support/aim-trainer/` (`settings.json`, `runs.json`). If `runs.json` cannot be read, the next finished run moves it to `runs.unreadable.json` (or `runs.unreadable-2.json`, `-3`, and so on if that name is taken) and starts a new history. If a save fails, the home and results screens say so. On load, cm per 360, field of view and crosshair size outside their ranges are pulled back into range; a DPI outside 100 to 50,000 becomes 800 and a run length other than 30, 60 or 120 becomes 60. If `settings.json` cannot be read at all, the app starts from defaults and replaces the file at the next change.
 
 ## Develop
 
