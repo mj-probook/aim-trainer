@@ -128,12 +128,15 @@ private struct SettingsPanel: View {
                 }
             }
             section("Sensitivity") {
-                numberRow("cm per 360", value: $state.settings.cmPer360, range: 1...500)
+                numberRow("cm per 360", value: $state.settings.cmPer360, range: AimCore.Settings.cmPer360Range)
                 ForEach(Game.allCases, id: \.self) { game in
                     numberRow(game.displayName, value: Binding(
                         get: { Sensitivity.gameSens(game: game, cmPer360: state.settings.cmPer360, dpi: state.settings.dpi) },
-                        set: { state.settings.cmPer360 = Sensitivity.cmPer360(game: game, sens: $0, dpi: state.settings.dpi) }
-                    ), range: 0.001...1000)
+                        set: {
+                            let cm = Sensitivity.cmPer360(game: game, sens: $0, dpi: state.settings.dpi)
+                            if AimCore.Settings.cmPer360Range.contains(cm) { state.settings.cmPer360 = cm }
+                        }
+                    ), range: 0.0001...10_000)
                 }
             }
             section("Drill") {
@@ -141,10 +144,10 @@ private struct SettingsPanel: View {
                     Text("Length")
                     Spacer()
                     Picker("Length", selection: $state.settings.drillSeconds) {
-                        ForEach([30, 60, 120], id: \.self) { Text("\($0) s").tag($0) }
+                        ForEach(AimCore.Settings.drillLengths, id: \.self) { Text("\($0) s").tag($0) }
                     }.pickerStyle(.segmented).labelsHidden().frame(width: 180)
                 }
-                numberRow("Field of view", value: $state.settings.fieldOfView, range: 60...130)
+                numberRow("Field of view", value: $state.settings.fieldOfView, range: AimCore.Settings.fieldOfViewRange)
             }
             section("Crosshair") {
                 HStack {
@@ -154,7 +157,7 @@ private struct SettingsPanel: View {
                         ForEach(Crosshair.Shape.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
                     }.pickerStyle(.segmented).labelsHidden().frame(width: 180)
                 }
-                numberRow("Size", value: $state.settings.crosshair.size, range: 2...40)
+                numberRow("Size", value: $state.settings.crosshair.size, range: Crosshair.sizeRange)
                 ColorPicker("Color", selection: Binding(
                     get: { Color(hex: state.settings.crosshair.colorHex) },
                     set: { state.settings.crosshair.colorHex = $0.hex }
@@ -291,7 +294,7 @@ struct ResultsView: View {
             rows.append(("Accuracy", (Double(result.hits) / Double(result.shots)).formatted(.percent.precision(.fractionLength(1)))))
             rows.append(("Hits", "\(result.hits)"))
             rows.append(("Misses", "\(result.shots - result.hits)"))
-        } else if result.onTargetFraction == nil {
+        } else if result.drill == .targetSwitch {
             rows.append(("Targets cleared", "\(result.hits)"))
         }
         if let ms = result.avgKillMs { rows.append(("Average time to clear", "\(ms) ms")) }

@@ -9,12 +9,12 @@ public struct RunStore {
     private var settingsURL: URL { directory.appendingPathComponent("settings.json") }
     private var runsURL: URL { directory.appendingPathComponent("runs.json") }
 
-    /// Defaults when the file is missing or unreadable.
+    /// Defaults when the file is missing or unreadable; out-of-range numbers are pulled into range.
     public func loadSettings() -> Settings {
         guard let data = try? Data(contentsOf: settingsURL),
               let settings = try? JSONDecoder().decode(Settings.self, from: data)
         else { return Settings() }
-        return settings
+        return settings.validated()
     }
 
     public func save(_ settings: Settings) throws { try write(settings, to: settingsURL) }

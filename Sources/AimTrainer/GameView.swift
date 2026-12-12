@@ -10,10 +10,9 @@ final class GameView: MTKView, MTKViewDelegate {
     private let input = MouseInput()
     private var session: DrillSession
     private var lastFrame: CFTimeInterval?
-    private var firePressed = false
     private var fireHeld = false
     private var cursorCaptured = false
-    private var resignObserver: NSObjectProtocol?
+    private var observers: [NSObjectProtocol] = []
 
     init?(state: AppState, kind: DrillKind) {
         guard let device = MTLCreateSystemDefaultDevice(), let renderer = Renderer(device: device) else { return nil }
@@ -27,9 +26,14 @@ final class GameView: MTKView, MTKViewDelegate {
         clearDepth = 1
         preferredFramesPerSecond = 120
         delegate = self
-        resignObserver = NotificationCenter.default.addObserver(
-            forName: NSApplication.didResignActiveNotification, object: nil, queue: .main
-        ) { [weak self] _ in self?.setPaused(true) }
+        let center = NotificationCenter.default
+        observers.append(center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) {
+            [weak self] _ in self?.setPaused(true)
+        })
+        // Quitting skips deinit, so give the cursor back here.
+        observers.append(center.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) {
+            [weak self] _ in self?.releaseCursor()
+        })
         updateHUD(paused: false)
     }
 
@@ -37,7 +41,7 @@ final class GameView: MTKView, MTKViewDelegate {
     required init(coder: NSCoder) { fatalError("GameView is created in code") }
 
     deinit {
-        if let resignObserver { NotificationCenter.default.removeObserver(resignObserver) }
+        observers.forEach(NotificationCenter.default.removeObserver)
         releaseCursor()
     }
 
@@ -65,11 +69,8 @@ final class GameView: MTKView, MTKViewDelegate {
         lastFrame = now
 
         if !state.hud.paused && !session.finished {
-            let counts = input.take()
-            let degreesPerCount = Sensitivity.degreesPerCount(dpi: state.settings.dpi, cmPer360: state.settings.cmPer360)
-            session.turn(dx: counts.dx, dy: counts.dy, degreesPerCount: degreesPerCount)
-            session.step(dt: dt, firePressed: firePressed, fireHeld: fireHeld)
-            firePressed = false
+            applyMovement()
+            session.step(dt: dt, firePressed: false, fireHeld: fireHeld)
             updateHUD(paused: false)
             if session.finished {
                 releaseCursor()
@@ -90,6 +91,13 @@ final class GameView: MTKView, MTKViewDelegate {
         commands.commit()
     }
 
+    /// Turns the view by the counts received since the last call.
+    private func applyMovement() {
+        let counts = input.take()
+        let degreesPerCount = Sensitivity.degreesPerCount(dpi: state.settings.dpi, cmPer360: state.settings.cmPer360)
+        session.turn(dx: counts.dx, dy: counts.dy, degreesPerCount: degreesPerCount)
+    }
+
     private func updateHUD(paused: Bool) {
         let hud = AppState.HUD(
             secondsLeft: Int(session.remaining.rounded(.up)), score: session.result(at: Date()).score, paused: paused)
@@ -102,8 +110,10 @@ final class GameView: MTKView, MTKViewDelegate {
         if state.hud.paused {
             setPaused(false)
         } else {
-            firePressed = true
+            // Judge the shot now, where the crosshair is, not at the next frame after more movement.
             fireHeld = true
+            applyMovement()
+            session.step(dt: 0, firePressed: true, fireHeld: true)
         }
     }
 
@@ -117,19 +127,19 @@ final class GameView: MTKView, MTKViewDelegate {
     }
 
     override func keyDown(with event: NSEvent) {
-        switch event.keyCode {
-        case 53: setPaused(!state.hud.paused)  // Esc
-        case 12 where state.hud.paused:        // Q
+        if event.keyCode == 53 {  // Esc
+            setPaused(!state.hud.paused)
+        } else if state.hud.paused, event.charactersIgnoringModifiers?.lowercased() == "q" {
             releaseCursor()
-            state.screen = .home
-        default: super.keyDown(with: event)
+            state.leaveDrill(for: .home)
+        } else {
+            super.keyDown(with: event)
         }
     }
 
     private func setPaused(_ paused: Bool) {
         guard paused != state.hud.paused, !session.finished else { return }
         fireHeld = false
-        firePressed = false
         _ = input.take()  // drop movement made while the cursor was free
         if paused { releaseCursor() } else { captureCursor() }
         updateHUD(paused: paused)
@@ -140,6 +150,11 @@ final class GameView: MTKView, MTKViewDelegate {
     private func captureCursor() {
         guard !cursorCaptured else { return }
         cursorCaptured = true
+        // Park the hidden cursor on the view, or clicks would land wherever it was left (title bar, another app).
+        if let window, let primary = NSScreen.screens.first {
+            let center = window.convertPoint(toScreen: convert(NSPoint(x: bounds.midX, y: bounds.midY), to: nil))
+            CGWarpMouseCursorPosition(CGPoint(x: center.x, y: primary.frame.height - center.y))
+        }
         CGAssociateMouseAndMouseCursorPosition(0)
         NSCursor.hide()
     }

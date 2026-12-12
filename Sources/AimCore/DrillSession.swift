@@ -106,7 +106,7 @@ public struct DrillSession {
 
     public func result(at date: Date) -> RunResult {
         let tracking = kind == .smoothTrack || kind == .strafeTrack
-        let fraction = stats.onTargetSeconds / Double(seconds)
+        let fraction = seconds > 0 ? stats.onTargetSeconds / Double(seconds) : 0
         let score: Double
         switch kind {
         case .gridFlick, .pinpoint, .reactionFlick:
@@ -186,9 +186,9 @@ public struct DrillSession {
         stats.hits += 1
         stats.kills += 1
         stats.killMsTotal += (elapsed - targets[i].spawnedAt) * 1000
-        targets.remove(at: i)
+        let cleared = targets.remove(at: i)
         switch kind {
-        case .gridFlick: spawnOnFreeGridCell()
+        case .gridFlick: spawnOnFreeGridCell(except: cleared.position)
         case .pinpoint: spawnAtRandomSpot(radius: Self.pinpointRadius)
         default: break  // reactionFlick schedules its next target in step; the rest never call fire
         }
@@ -237,12 +237,14 @@ public struct DrillSession {
         spawn(at: spot, radius: r)
     }
 
-    private mutating func spawnOnFreeGridCell() {
+    /// `except` is the cell just cleared: reusing it would hand the player a hit without moving.
+    private mutating func spawnOnFreeGridCell(except cleared: SIMD3<Double>? = nil) {
         var free: [SIMD2<Double>] = []
         for col in -2...2 {
             for row in -2...2 {
                 let cell = SIMD2(Double(col) * 1.0, Double(row) * 0.8)
-                if !targets.contains(where: { $0.position.x == cell.x && $0.position.y == cell.y }) {
+                let taken = targets.map(\.position) + (cleared.map { [$0] } ?? [])
+                if !taken.contains(where: { $0.x == cell.x && $0.y == cell.y }) {
                     free.append(cell)
                 }
             }

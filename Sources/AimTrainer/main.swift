@@ -31,6 +31,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// The mouse may have been plugged in, unplugged, or had its DPI button pressed while the app was in the back.
+    func applicationDidBecomeActive(_ notification: Notification) {
+        if state.screen == .home { state.readMouse() }
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 }
 

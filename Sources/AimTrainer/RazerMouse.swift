@@ -68,8 +68,14 @@ final class RazerMouse {
 
         var reply = [UInt8](repeating: 0, count: RazerReport.length)
         var length = reply.count
-        result = IOHIDDeviceGetReport(device, kIOHIDReportTypeFeature, 0, &reply, &length)
-        guard result == kIOReturnSuccess else { throw MouseError.io("reply", result) }
+        // Status 0x01 means the mouse is still working on it; a wireless dongle can take longer than one wait.
+        for _ in 0..<3 {
+            length = reply.count
+            result = IOHIDDeviceGetReport(device, kIOHIDReportTypeFeature, 0, &reply, &length)
+            guard result == kIOReturnSuccess else { throw MouseError.io("reply", result) }
+            guard reply[0] == 0x01 else { break }
+            usleep(Self.replyWaitMicroseconds)
+        }
         return Array(reply.prefix(length))
     }
 }

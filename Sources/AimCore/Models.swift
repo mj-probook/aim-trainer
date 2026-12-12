@@ -38,6 +38,8 @@ public struct Crosshair: Codable, Equatable, Sendable {
     public var size: Double = 6            // points
     public var colorHex: String = "#00FF88"
     public init() {}
+
+    public static let sizeRange = 2.0...40.0
 }
 
 public struct Settings: Codable, Equatable, Sendable {
@@ -47,4 +49,23 @@ public struct Settings: Codable, Equatable, Sendable {
     public var crosshair = Crosshair()     // drawn at screen center
     public var drillSeconds = 60           // length of every run: 30, 60 or 120
     public init() {}
+
+    public static let cmPer360Range = 1.0...500.0
+    public static let fieldOfViewRange = 60.0...130.0
+    public static let drillLengths = [30, 60, 120]
+
+    /// The same settings with every number inside its range. A zero DPI or run length from a
+    /// damaged file would otherwise make the sensitivity infinite or the score not a number.
+    public func validated() -> Settings {
+        func clamp(_ value: Double, _ range: ClosedRange<Double>) -> Double {
+            value.isFinite ? min(max(value, range.lowerBound), range.upperBound) : range.lowerBound
+        }
+        var s = self
+        if !RazerReport.dpiRange.contains(dpi) { s.dpi = Settings().dpi }
+        if !Self.drillLengths.contains(drillSeconds) { s.drillSeconds = Settings().drillSeconds }
+        s.cmPer360 = clamp(cmPer360, Self.cmPer360Range)
+        s.fieldOfView = clamp(fieldOfView, Self.fieldOfViewRange)
+        s.crosshair.size = clamp(crosshair.size, Crosshair.sizeRange)
+        return s
+    }
 }

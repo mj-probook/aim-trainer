@@ -47,7 +47,13 @@ final class AppState: ObservableObject {
             return
         }
         do {
-            settings.dpi = try mouse.readDPI()
+            let dpi = try mouse.readDPI()
+            guard RazerReport.dpiRange.contains(dpi) else {
+                dpiMessage = "The mouse reported \(dpi) DPI, which cannot be right. Type the DPI instead."
+                dpiFailed = true
+                return
+            }
+            settings.dpi = dpi
             dpiMessage = "Read from the mouse."
         } catch {
             dpiMessage = "\(error.localizedDescription) Type the DPI instead."
@@ -56,7 +62,10 @@ final class AppState: ObservableObject {
     }
 
     /// Writes `dpi` to the mouse and keeps it only if the mouse confirms. With no mouse, stores the typed number.
+    /// Looks for the mouse again first, so one plugged in or unplugged since launch is handled.
     func setDPI(_ dpi: Int) {
+        mouse = RazerMouse.find()
+        mouseName = mouse?.name
         dpiFailed = !RazerReport.dpiRange.contains(dpi)
         guard !dpiFailed else {
             dpiMessage = "DPI must be between \(RazerReport.dpiRange.lowerBound) and \(RazerReport.dpiRange.upperBound)."
@@ -72,14 +81,22 @@ final class AppState: ObservableObject {
             settings.dpi = dpi
             dpiMessage = "The mouse is now at \(dpi) DPI. This also changes pointer speed outside the app."
         } catch {
-            dpiMessage = "\(error.localizedDescription) The app still uses \(settings.dpi) DPI."
+            // The write may have reached the mouse. Ask it, so the app never aims with a DPI the mouse is not at.
+            if let actual = try? mouse.readDPI(), RazerReport.dpiRange.contains(actual) { settings.dpi = actual }
+            dpiMessage = "\(error.localizedDescription) The app uses \(settings.dpi) DPI."
             dpiFailed = true
         }
     }
 
+    /// Clears the drill overlay so the next drill does not open showing the last one's numbers.
+    func leaveDrill(for next: Screen) {
+        hud = HUD()
+        screen = next
+    }
+
     func finish(_ result: RunResult) {
         try? store.append(result)
-        screen = .results(result)
+        leaveDrill(for: .results(result))
     }
 }
 

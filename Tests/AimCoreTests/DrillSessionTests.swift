@@ -232,3 +232,21 @@ func timeOnTargetCountsOnlyWhileTheCrosshairIsOnIt(kind: DrillKind) {
     let a = play(), b = play()
     #expect(a.0 == b.0 && a.1 == b.1)
 }
+
+// MARK: review round 1
+
+@Test(arguments: DrillKind.allCases) func aZeroLengthRunScoresZeroInsteadOfCrashing(kind: DrillKind) {
+    let s = DrillSession(kind: kind, seconds: 0, seed: 1)
+    #expect(s.finished && s.result(at: Date()).score == 0)
+}
+
+@Test func gridFlickNeverPutsTheNewTargetWhereTheClearedOneWas() {
+    var s = DrillSession(kind: .gridFlick, seconds: 120, seed: 21)
+    for _ in 0..<1000 {
+        let cleared = s.targets[0].position
+        aim(&s, at: s.targets[0])
+        s.step(dt: 0.05, firePressed: true, fireHeld: true)
+        #expect(!s.targets.contains { $0.position == cleared })
+    }
+    #expect(s.stats.hits == 1000)
+}
