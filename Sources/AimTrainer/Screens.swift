@@ -6,15 +6,25 @@ private enum Look {
     static let panel = Color.white.opacity(0.05)
     static let accent = Color(red: 0.15, green: 0.85, blue: 0.95)
     static let dim = Color.white.opacity(0.55)
+    static let warning = Color(red: 1.0, green: 0.62, blue: 0.3)
 }
 
 /// The one filled button. Drawn by hand so it keeps its color when the window is not key.
 private struct PrimaryButton: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.body.weight(.semibold)).foregroundStyle(.black)
-            .padding(.horizontal, 18).padding(.vertical, 7)
-            .background(Look.accent.opacity(configuration.isPressed ? 0.7 : 1), in: RoundedRectangle(cornerRadius: 7))
+    func makeBody(configuration: Configuration) -> some View { Label(configuration: configuration) }
+
+    private struct Label: View {
+        let configuration: Configuration
+        @State private var hovered = false
+
+        var body: some View {
+            configuration.label
+                .font(.body.weight(.semibold)).foregroundStyle(.black)
+                .padding(.horizontal, 18).padding(.vertical, 7)
+                .background(Look.accent, in: RoundedRectangle(cornerRadius: 7))
+                .brightness(configuration.isPressed ? -0.15 : hovered ? 0.08 : 0)
+                .onHover { hovered = $0 }
+        }
     }
 }
 
@@ -44,13 +54,22 @@ struct RootView: View {
 
 struct HomeView: View {
     @EnvironmentObject var state: AppState
+    /// Best score per drill at the current run length. Read once, not on every keystroke in a settings field.
+    @State private var bests: [DrillKind: Int] = [:]
 
     var body: some View {
         HStack(alignment: .top, spacing: 32) {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Aim Trainer").font(.system(size: 34, weight: .bold))
-                Text("\(state.settings.drillSeconds) second runs").foregroundStyle(Look.dim).padding(.bottom, 10)
-                ForEach(DrillKind.allCases, id: \.self) { DrillRow(kind: $0) }
+                Text("\(state.settings.drillSeconds) second runs. Esc pauses a drill.")
+                    .foregroundStyle(Look.dim).padding(.bottom, 10)
+                ForEach(DrillKind.allCases, id: \.self) { DrillRow(kind: $0, best: bests[$0]) }
+            }
+            .task(id: state.settings.drillSeconds) {
+                let seconds = state.settings.drillSeconds
+                bests = Dictionary(uniqueKeysWithValues: DrillKind.allCases.compactMap { kind in
+                    state.store.best(for: kind, seconds: seconds).map { (kind, $0) }
+                })
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             SettingsPanel().frame(width: 340)
@@ -63,6 +82,7 @@ struct HomeView: View {
 private struct DrillRow: View {
     @EnvironmentObject var state: AppState
     let kind: DrillKind
+    let best: Int?
 
     var body: some View {
         HStack(spacing: 16) {
@@ -73,11 +93,12 @@ private struct DrillRow: View {
             Spacer()
             VStack(alignment: .trailing, spacing: 3) {
                 Text("Best").font(.caption).foregroundStyle(Look.dim)
-                Text(state.store.best(for: kind, seconds: state.settings.drillSeconds).map { $0.formatted() } ?? "none yet")
+                Text(best?.formatted() ?? "none yet")
                     .font(.body.monospacedDigit())
             }
             .frame(width: 80, alignment: .trailing)
             Button("Play") { state.screen = .drill(kind) }.buttonStyle(PrimaryButton())
+                .accessibilityLabel("Play \(kind.title)")
         }
         .padding(.horizontal, 18).padding(.vertical, 12)
         .background(Look.panel, in: RoundedRectangle(cornerRadius: 10))
@@ -102,7 +123,8 @@ private struct SettingsPanel: View {
                     Button(state.mouseName == nil ? "Save" : "Set on mouse", action: applyDPI)
                 }
                 if let message = state.dpiMessage {
-                    Text(message).font(.caption).foregroundStyle(Look.dim).fixedSize(horizontal: false, vertical: true)
+                    Text(message).font(.caption).foregroundStyle(state.dpiFailed ? Look.warning : Look.dim)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             section("Sensitivity") {
@@ -133,12 +155,10 @@ private struct SettingsPanel: View {
                     }.pickerStyle(.segmented).labelsHidden().frame(width: 180)
                 }
                 numberRow("Size", value: $state.settings.crosshair.size, range: 2...40)
-                HStack {
-                    Text("Color")
-                    Spacer()
-                    TextField("#RRGGBB", text: $state.settings.crosshair.colorHex).frame(width: 100)
-                        .multilineTextAlignment(.trailing)
-                }
+                ColorPicker("Color", selection: Binding(
+                    get: { Color(hex: state.settings.crosshair.colorHex) },
+                    set: { state.settings.crosshair.colorHex = $0.hex }
+                ), supportsOpacity: false)
             }
         }
         .textFieldStyle(.roundedBorder)
@@ -279,5 +299,19 @@ struct ResultsView: View {
             rows.append(("Time on target", fraction.formatted(.percent.precision(.fractionLength(1)))))
         }
         return rows
+    }
+}
+
+private extension Color {
+    init(hex: String) {
+        let c = Renderer.color(hex: hex)
+        self.init(red: Double(c.x), green: Double(c.y), blue: Double(c.z))
+    }
+
+    /// "#RRGGBB" in sRGB.
+    var hex: String {
+        let c = NSColor(self).usingColorSpace(.sRGB) ?? .green
+        return String(format: "#%02X%02X%02X", Int((c.redComponent * 255).rounded()),
+                      Int((c.greenComponent * 255).rounded()), Int((c.blueComponent * 255).rounded()))
     }
 }

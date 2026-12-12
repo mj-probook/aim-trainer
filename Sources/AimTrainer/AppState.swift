@@ -23,6 +23,8 @@ final class AppState: ObservableObject {
     @Published private(set) var mouseName: String?
     /// Outcome of the last DPI action, shown under the DPI field.
     @Published private(set) var dpiMessage: String?
+    /// True when `dpiMessage` reports a failure.
+    @Published private(set) var dpiFailed = false
     private var mouse: RazerMouse?
 
     init(store: RunStore) {
@@ -37,6 +39,7 @@ final class AppState: ObservableObject {
 
     /// Looks for the mouse and copies its DPI into the settings.
     func readMouse() {
+        dpiFailed = false
         mouse = RazerMouse.find()
         mouseName = mouse?.name
         guard let mouse else {
@@ -48,12 +51,14 @@ final class AppState: ObservableObject {
             dpiMessage = "Read from the mouse."
         } catch {
             dpiMessage = "\(error.localizedDescription) Type the DPI instead."
+            dpiFailed = true
         }
     }
 
     /// Writes `dpi` to the mouse and keeps it only if the mouse confirms. With no mouse, stores the typed number.
     func setDPI(_ dpi: Int) {
-        guard RazerReport.dpiRange.contains(dpi) else {
+        dpiFailed = !RazerReport.dpiRange.contains(dpi)
+        guard !dpiFailed else {
             dpiMessage = "DPI must be between \(RazerReport.dpiRange.lowerBound) and \(RazerReport.dpiRange.upperBound)."
             return
         }
@@ -68,6 +73,7 @@ final class AppState: ObservableObject {
             dpiMessage = "The mouse is now at \(dpi) DPI. This also changes pointer speed outside the app."
         } catch {
             dpiMessage = "\(error.localizedDescription) The app still uses \(settings.dpi) DPI."
+            dpiFailed = true
         }
     }
 
